@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Learning Clock</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap');
+
+        :root {
+            --bg-color: #fdfdfd;
+            --btn-green: #06d6a0;
+            --btn-yellow: #ffd166;
+            --btn-purple: #7209b7;
+            --btn-blue: #4361ee;
+            --accent-red: #ef476f;
+            --text-dark: #2b2d42;
+            --font-main: 'Hanlin Round', 'Quicksand', sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Tightened Header */
+        #top-header {
+            width: 100%;
+            height: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 40px 5px 40px; /* Reduced vertical padding */
+            gap: 10px;
+            z-index: 10;
+        }
+
+        #header-main {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+
+        #question-area, #answer-area {
+            background: white;
+            border-radius: 25px;
+            padding: 0 30px;
+            font-weight: 700;
+            color: var(--text-dark);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            flex: 1;
+            font-size: clamp(1.5rem, 3vw, 2.5rem); 
+            height: 80px; /* Reduced height as requested */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #question-area { border: 8px solid var(--btn-green); }
+        #answer-area { border: 8px solid var(--accent-red); visibility: hidden; }
+
+        #workspace {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            padding: 0 30px 20px 30px;
+        }
+
+        .side-panel {
+            width: 350px;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            gap: 20px;
+            z-index: 5;
+        }
+
+        #left-panel { justify-content: center; }
+        #right-panel { justify-content: flex-end; padding-bottom: 30px; }
+
+        #digital-clock-container {
+            background: #1a1b26;
+            border-radius: 30px;
+            width: 100%;
+            padding: 20px 10px;
+            box-shadow: inset 0 8px 20px rgba(0,0,0,0.6);
+            border: 6px solid #4a4e69;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 140px;
+        }
+
+        #digital-clock {
+            color: #00f5d4;
+            font-family: 'Courier New', monospace;
+            font-size: clamp(3rem, 7vw, 5rem); 
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(0, 245, 212, 0.5);
+        }
+
+        #clock-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+        }
+
+        canvas {
+            touch-action: none;
+            cursor: pointer;
+            filter: drop-shadow(0 25px 50px rgba(0,0,0,0.2));
+        }
+
+        .btn {
+            padding: 15px;
+            font-size: 1.3rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 20px;
+            font-family: var(--font-main);
+            font-weight: 700;
+            color: white;
+            transition: all 0.2s;
+            box-shadow: 0 6px 0px rgba(0,0,0,0.15);
+            text-transform: capitalize;
+            width: 100%;
+        }
+        .btn:active { transform: translateY(4px); box-shadow: none; }
+        .btn-show { background: var(--btn-green); }
+        .btn-hide { background: var(--btn-yellow); color: #333; }
+        .btn-answer { background: var(--accent-red); width: 250px; height: 60px; }
+        .btn-menu { background: var(--btn-purple); height: 80px; }
+
+        /* Modal */
+        #modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+        }
+        #modal {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 40px;
+            width: 550px;
+            border: 12px solid var(--btn-purple);
+        }
+        #modal input {
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0 25px 0;
+            font-size: 1.3rem;
+            border: 4px solid #eee;
+            border-radius: 15px;
+            font-family: var(--font-main);
+        }
+    </style>
+</head>
+<body>
+
+    <header id="top-header">
+        <div id="header-main">
+            <div id="question-area">What time is it?</div>
+            <div id="answer-area">It's twelve o'clock.</div>
+        </div>
+        <button class="btn btn-answer" id="toggleAnswerBtn" onclick="toggleAnswer()">Show Answer</button>
+    </header>
+
+    <div id="workspace">
+        <div class="side-panel" id="left-panel">
+            <div id="digital-clock-container">
+                <div id="digital-clock">12:00</div>
+            </div>
+            <button class="btn btn-show" onclick="toggleDigital(true)">Show Time</button>
+            <button class="btn btn-hide" onclick="toggleDigital(false)">Hide Time</button>
+        </div>
+
+        <div id="clock-container">
+            <canvas id="analogClock"></canvas>
+        </div>
+
+        <div class="side-panel" id="right-panel">
+            <button class="btn btn-menu" onclick="toggleModal(true)">Settings</button>
+        </div>
+    </div>
+
+    <div id="modal-overlay" onclick="toggleModal(false)">
+        <div id="modal" onclick="event.stopPropagation()">
+            <h2 style="margin-top:0; color:var(--btn-purple); font-size: 2rem;">Edit Text</h2>
+            <label style="font-size: 1.2rem; font-weight: bold;">Question Text:</label>
+            <input type="text" id="editQ" value="What time is it?">
+            <label style="font-size: 1.2rem; font-weight: bold;">Answer Template (use {time}):</label>
+            <input type="text" id="editA" value="It's {time} o'clock.">
+            <button class="btn btn-show" style="width:100%; font-size: 1.5rem;" onclick="saveSettings()">Save Changes</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('analogClock');
+        const ctx = canvas.getContext('2d');
+        
+        let hourValue = 12;
+        let minuteValue = 0;
+        let activeHand = null;
+        let isAnswerVisible = false;
+        let answerTemplate = "It's {time} o'clock.";
+
+        function resizeCanvas() {
+            const headerHeight = document.getElementById('top-header').offsetHeight;
+            const availableHeight = window.innerHeight - headerHeight - 40;
+            const availableWidth = window.innerWidth - 750; 
+            const size = Math.min(availableWidth, availableHeight);
+            canvas.width = size;
+            canvas.height = size;
+            drawClock();
+        }
+
+        const numToWords = (n) => {
+            const ones = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+            const tens = ["", "", "twenty", "thirty", "forty", "fifty"];
+            if (n === 0) return "";
+            if (n < 20) return ones[n];
+            return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? "-" + ones[n % 10] : "");
+        };
+
+        function toSentenceCase(str) {
+            if (!str) return str;
+            const s = str.toLowerCase();
+            return s.charAt(0).toUpperCase() + s.slice(1);
+        }
+
+        function drawClock() {
+            const radius = canvas.width / 2;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.translate(radius, radius);
+            
+            // Outer Border
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.98, 0, 2 * Math.PI);
+            ctx.fillStyle = '#4361ee';
+            ctx.fill();
+
+            // Face
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.92, 0, 2 * Math.PI);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+
+            // NEW: Tick Marks (The lines for 1, 2, 3, 4, etc.)
+            for (let i = 0; i < 60; i++) {
+                let ang = i * Math.PI / 30;
+                ctx.rotate(ang);
+                ctx.beginPath();
+                if (i % 5 === 0) {
+                    // Hour lines (longer and thicker)
+                    ctx.lineWidth = radius * 0.02;
+                    ctx.moveTo(0, -radius * 0.92);
+                    ctx.lineTo(0, -radius * 0.82);
+                } else {
+                    // Minute lines (shorter and thinner)
+                    ctx.lineWidth = radius * 0.005;
+                    ctx.moveTo(0, -radius * 0.92);
+                    ctx.lineTo(0, -radius * 0.88);
+                }
+                ctx.strokeStyle = "#2b2d42";
+                ctx.stroke();
+                ctx.rotate(-ang);
+            }
+
+            // Numbers
+            ctx.font = `bold ${radius * 0.16}px 'Quicksand', sans-serif`;
+            ctx.textBaseline = "middle";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#2b2d42";
+            for (let num = 1; num <= 12; num++) {
+                let ang = num * Math.PI / 6;
+                ctx.rotate(ang);
+                ctx.translate(0, -radius * 0.72);
+                ctx.rotate(-ang);
+                ctx.fillText(num.toString(), 0, 0);
+                ctx.rotate(ang);
+                ctx.translate(0, radius * 0.72);
+                ctx.rotate(-ang);
+            }
+
+            drawHand(ctx, (minuteValue * Math.PI / 30), radius * 0.82, radius * 0.04, '#4361ee'); 
+            drawHand(ctx, (hourValue * Math.PI / 6), radius * 0.52, radius * 0.08, '#ef476f'); 
+            
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.05, 0, 2 * Math.PI);
+            ctx.fillStyle = '#2b2d42';
+            ctx.fill();
+        }
+
+        function drawHand(ctx, pos, length, width, color) {
+            ctx.beginPath(); ctx.lineWidth = width; ctx.lineCap = "round"; ctx.strokeStyle = color;
+            ctx.moveTo(0, 0); ctx.rotate(pos); ctx.lineTo(0, -length); ctx.stroke(); ctx.rotate(-pos);
+        }
+
+        function handleInput(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+            const x = clientX - rect.left - (rect.width/2);
+            const y = clientY - rect.top - (rect.height/2);
+            const angle = Math.atan2(y, x) + Math.PI / 2;
+            let normalizedAngle = angle < 0 ? angle + 2 * Math.PI : angle;
+            if (activeHand === 'minute') {
+                minuteValue = Math.round(normalizedAngle / (Math.PI / 30)) % 60;
+            } else if (activeHand === 'hour') {
+                hourValue = Math.round(normalizedAngle / (Math.PI / 6));
+                if (hourValue === 0) hourValue = 12;
+                if (hourValue > 12) hourValue = 12;
+            }
+            updateDisplays();
+            drawClock();
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left - (rect.width/2);
+            const y = e.clientY - rect.top - (rect.height/2);
+            const dist = Math.sqrt(x*x + y*y);
+            activeHand = dist > (rect.width/2) * 0.65 ? 'minute' : 'hour';
+            handleInput(e);
+        });
+        canvas.addEventListener('mousemove', (e) => { if(e.buttons === 1) handleInput(e); });
+        window.addEventListener('mouseup', () => activeHand = null);
+        canvas.addEventListener('touchstart', (e) => { 
+            const rect = canvas.getBoundingClientRect();
+            const x = e.touches[0].clientX - rect.left - (rect.width/2);
+            const y = e.touches[0].clientY - rect.top - (rect.height/2);
+            const dist = Math.sqrt(x*x + y*y);
+            activeHand = dist > (rect.width/2) * 0.65 ? 'minute' : 'hour';
+            handleInput(e); 
+        }, {passive: false});
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleInput(e); }, {passive: false});
+
+        function updateDisplays() {
+            document.getElementById('digital-clock').innerText = `${hourValue}:${minuteValue.toString().padStart(2, '0')}`;
+            const hWord = numToWords(hourValue);
+            const mWord = minuteValue === 0 ? "" : numToWords(minuteValue);
+            const timeString = hWord + (mWord ? " " + mWord : "");
+            document.getElementById('answer-area').innerText = toSentenceCase(answerTemplate.replace("{time}", timeString));
+        }
+
+        function toggleAnswer() {
+            isAnswerVisible = !isAnswerVisible;
+            document.getElementById('answer-area').style.visibility = isAnswerVisible ? 'visible' : 'hidden';
+            document.getElementById('toggleAnswerBtn').innerText = isAnswerVisible ? 'Hide Answer' : 'Show Answer';
+        }
+
+        function toggleDigital(show) { document.getElementById('digital-clock-container').style.visibility = show ? 'visible' : 'hidden'; }
+        function toggleModal(show) { document.getElementById('modal-overlay').style.display = show ? 'block' : 'none'; }
+        
+        function saveSettings() {
+            document.getElementById('question-area').innerText = toSentenceCase(document.getElementById('editQ').value);
+            answerTemplate = document.getElementById('editA').value;
+            updateDisplays();
+            toggleModal(false);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        updateDisplays();
+    </script>
+</body>
+</html>
